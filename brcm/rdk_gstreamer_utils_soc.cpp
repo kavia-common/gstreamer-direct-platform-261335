@@ -326,10 +326,24 @@ namespace rdk_gstreamer_utils
     void deepElementAdded_soc (struct rdkGstreamerUtilsPlaybackGrp *pgstUtilsPlaybackGroup,GstBin* pipeline, GstBin* bin, GstElement* element)
     {
         gchar* elementName = gst_element_get_name(element);
-        if (elementName && isPtsOffsetAdjustmentSupported_soc()) {
-            if (g_strrstr(elementName, "brcmaudiodecoder")) {
+        if (elementName) {
+            LOG_RGU( "dElementAdded - Element Name = %s", elementName);
+            if (g_strrstr(elementName, "brcmaudiodecoder") && isPtsOffsetAdjustmentSupported_soc()) {
                 mCurAudioDecoder = element;
                 updateAudioPtsOffset();
+                LOG_RGU( "limit-buffering-ms 1500\n" );
+                g_object_set( G_OBJECT(element), "limit-buffering-ms", 1500, NULL); /* limit to 1500ms for faster audio switching */
+            }
+            if (g_strrstr(elementName, "brcmaudfilter")) {
+                GstElement* audfilterParent = (GstElement *) gst_element_get_parent(element);
+                if (audfilterParent) {
+                    gchar* audfilterParentName = gst_element_get_name(audfilterParent);
+                    if (audfilterParentName && g_strrstr(audfilterParentName, "bin")) {
+                        LOG_RGU( "setting use-buffering FALSE\n" );
+                        g_object_set( G_OBJECT(audfilterParent), "use-buffering", FALSE, NULL);
+                    }
+                    g_free(audfilterParentName);
+                }
             }
             g_free(elementName);
         }
