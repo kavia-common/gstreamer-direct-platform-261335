@@ -23,6 +23,13 @@
 
 #include "../rdk_gstreamer_utils.h"
 #define GST_BUFFER_FLAG_NF_KEYFRAME (GST_BUFFER_FLAG_LAST << 1)
+
+#if (defined NEXUS_COMMON_PLATFORM_VERSION) && (NEXUS_COMMON_PLATFORM_VERSION >= NEXUS_PLATFORM_VERSION(22,0))
+#define USE_PTS_OFFSET_ADJ (0)   /* not needed when using URSR 22.0 or later */
+#else
+#define USE_PTS_OFFSET_ADJ (1)
+#endif
+
 namespace rdk_gstreamer_utils
 {
     #define HEAAC_FRAME_SIZE 42
@@ -155,7 +162,11 @@ namespace rdk_gstreamer_utils
 
     bool isPtsOffsetAdjustmentSupported_soc()
     {
+#if USE_PTS_OFFSET_ADJ  
         return true;
+#else
+        return false;
+#endif
     }
   
     void updateAudioPtsOffset(void)
