@@ -33,6 +33,7 @@
 namespace rdk_gstreamer_utils
 {
     #define HEAAC_FRAME_SIZE 42
+    #define LPCM_FRAME_SIZE 42
     #define DDP_FRAME_SIZE 32
     const uint32_t      MIN_AUDIO_GAP_SUPPORTED = 35;
     static const int    sAudioChangeGapThresholdMS = 40;
@@ -45,6 +46,16 @@ namespace rdk_gstreamer_utils
         AUDCHG_SET = 2,
         AUDCHG_ALIGN = 3,
     };
+
+    typedef enum RDK_NF_Audio_Codec
+    {
+        RDK_NF_AUD_UNKNOWN = 0,
+        RDK_NF_AUD_DDP,
+        RDK_NF_AUD_HEAAC,
+        RDK_NF_AUD_LPCM
+    } RDK_NF_Audio_Codec;
+
+    RDK_NF_Audio_Codec currentAudioCodec = RDK_NF_AUD_UNKNOWN;
   
     #define HEAAC_PTS_OFFSET_MS (2*HEAAC_FRAME_SIZE*45)
     GstElement * mCurAudioDecoder = NULL;
@@ -99,14 +110,19 @@ namespace rdk_gstreamer_utils
 
     void processAudioGap_soc(GstElement *pipeline,gint64 gapstartpts,gint32 gapduration,gint64 gapdiscontinuity,bool audioaac)
     {
-        uint32_t ptsFadeDurationInMs;
+        uint32_t ptsFadeDurationInMs = 0;
         gint64 fadeInOffset = 0;
+        gint64 fadeInPts = gapstartpts;
 
         if(true == audioaac) {
             ptsFadeDurationInMs = HEAAC_FRAME_SIZE;
         } else {
-            ptsFadeDurationInMs = DDP_FRAME_SIZE;
-            fadeInOffset = DDP_FRAME_SIZE;
+            if (currentAudioCodec == RDK_NF_AUD_DDP) {
+                ptsFadeDurationInMs = DDP_FRAME_SIZE;
+                fadeInOffset = (gint64) DDP_FRAME_SIZE;
+            } else if (currentAudioCodec == RDK_NF_AUD_LPCM) {
+                ptsFadeDurationInMs = LPCM_FRAME_SIZE;
+            }
         }
         GstElement *audioSink = NULL;
 
@@ -120,12 +136,12 @@ namespace rdk_gstreamer_utils
             }
         }
         if(gapdiscontinuity) {
-
+            fadeInPts += fadeInOffset;
             g_object_get(pipeline, "audio-sink", &audioSink, NULL);
             if(audioSink) {
             	g_object_set(audioSink, "ms12ptsfade-level", (guint32) 1, NULL);
                 g_object_set(audioSink, "ms12ptsfade-duration", (guint32) ptsFadeDurationInMs, NULL);
-                g_object_set(audioSink, "ms12ptsfade-pts", (gint64) (gapstartpts + fadeInOffset), NULL);
+                g_object_set(audioSink, "ms12ptsfade-pts", fadeInPts, NULL);
             }
         }
     }
@@ -209,6 +225,7 @@ namespace rdk_gstreamer_utils
             LOG_RGU("####### Using AAC\n");
             caps_string = g_strdup_printf("audio/mpeg, mpegversion=4, enable-svp=(string)%s", svpenabled ? "true" : "false");
             *audioaac = true;
+            currentAudioCodec = RDK_NF_AUD_HEAAC;
         }
         else if (pAttrib->mCodecParam.compare(0, 4, std::string("lpcm")) == 0)
         {
@@ -220,6 +237,7 @@ namespace rdk_gstreamer_utils
                 svpenabled ? "true" : "false",
                 (pAttrib->mNumberOfChannels <= 2) ? 0x03 : 0x3f);
             *audioaac = false;
+            currentAudioCodec = RDK_NF_AUD_LPCM;
         }
         else
         {
@@ -230,6 +248,7 @@ namespace rdk_gstreamer_utils
                                           pAttrib->mNumberOfChannels,
                                           svpenabled ? "true" : "false");
             *audioaac = false;
+            currentAudioCodec = RDK_NF_AUD_DDP;
         }
         *appsrcCaps = gst_caps_from_string(caps_string);
         g_free(caps_string);
@@ -350,9 +369,11 @@ namespace rdk_gstreamer_utils
         gchar* elementName = gst_element_get_name(element);
         if (elementName) {
             LOG_RGU( "dElementAdded - Element Name = %s", elementName);
-            if (g_strrstr(elementName, "brcmaudiodecoder") && isPtsOffsetAdjustmentSupported_soc()) {
+            if (g_strrstr(elementName, "brcmaudiodecoder")) {
                 mCurAudioDecoder = element;
-                updateAudioPtsOffset();
+                if (isPtsOffsetAdjustmentSupported_soc()) {
+                    updateAudioPtsOffset();
+                }
                 LOG_RGU( "limit-buffering-ms 1500\n" );
                 g_object_set( G_OBJECT(element), "limit-buffering-ms", 1500, NULL); /* limit to 1500ms for faster audio switching */
             }
