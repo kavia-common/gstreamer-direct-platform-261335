@@ -19,6 +19,7 @@
 
 #include <stdlib.h>
 #include <gst/app/gstappsrc.h>
+#include <nexus_platform_common_version.h>
 
 #include "../rdk_gstreamer_utils.h"
 #define GST_BUFFER_FLAG_NF_KEYFRAME (GST_BUFFER_FLAG_LAST << 1)
@@ -40,7 +41,9 @@ namespace rdk_gstreamer_utils
   
     #define HEAAC_PTS_OFFSET_MS (2*HEAAC_FRAME_SIZE*45)
     GstElement * mCurAudioDecoder = NULL;
+    GstElement * mCurVidFilter = NULL;
     gboolean mCurIsAudioAAC = false;
+    bool mPassthroughEnabled = false; 
 
     const char* getAudioDecoderName_soc()
     {
@@ -144,7 +147,9 @@ namespace rdk_gstreamer_utils
     {
         /* this is called during _init, so reset locals here */
         mCurAudioDecoder = NULL;
+        mCurVidFilter = NULL;
         mCurIsAudioAAC = false;
+        mPassthroughEnabled = false;
         return getGstPlayFlag("native-audio");
     }
 
@@ -176,9 +181,12 @@ namespace rdk_gstreamer_utils
         return HEAAC_PTS_OFFSET_MS;
     }
 
-    void configAudioCap_soc(AudioAttributes *pAttrib, bool *audioaac, bool svpenabled, GstCaps **appsrcCaps)
+    void configAudioCap_soc(AudioAttributes *pAttrib, bool *audioaac, bool svpenabled, GstCaps **appsrcCaps, bool passthroughProperty)
     {
         gchar *caps_string;
+
+        mPassthroughEnabled = passthroughProperty;
+
         LOG_RGU("Config audio codec %s sampling rate %d channel %d alignment %d",
                 pAttrib->mCodecParam.c_str(),
                 pAttrib->mSamplesPerSecond,
@@ -193,11 +201,13 @@ namespace rdk_gstreamer_utils
         }
         else if (pAttrib->mCodecParam.compare(0, 4, std::string("lpcm")) == 0)
         {
-            LOG_RGU("####### Using LPCM\n");
-            caps_string = g_strdup_printf("audio/x-raw,format=S16LE,rate=(int)%u,channels=(int)%u,enable-svp=(string)%s",
-                                        pAttrib->mSamplesPerSecond,
-                                        pAttrib->mNumberOfChannels,
-                                        svpenabled ? "true" : "false");
+            LOG_RGU("####### Using LPCM via audio decoder\n");
+            caps_string = g_strdup_printf(
+                "audio/b-wav,format=S16LE,rate=(int)%u,channels=(int)%u,enable-svp=(string)%s,channel-mask=(bitmask)%u,layout=interleaved",
+                pAttrib->mSamplesPerSecond,
+                pAttrib->mNumberOfChannels,
+                svpenabled ? "true" : "false",
+                (pAttrib->mNumberOfChannels <= 2) ? 0x03 : 0x3f);
             *audioaac = false;
         }
         else
@@ -226,7 +236,8 @@ namespace rdk_gstreamer_utils
         bool                    *audioaac,
         bool                    svpenabled,
         GstElement              *aSrc,
-        GstElement              *pipeline
+        GstElement              *pipeline,
+        bool                    passthroughProperty
     )
     {
         struct timespec ts, now;
@@ -260,7 +271,7 @@ namespace rdk_gstreamer_utils
             if (isAudioAAC != *audioaac)
                 isCodecSwitch = true;
 
-            configAudioCap_soc(pAudioAttr, audioaac, svpenabled, appsrcCaps);
+            configAudioCap_soc(pAudioAttr, audioaac, svpenabled, appsrcCaps, passthroughProperty);
             {
                 gboolean  ret = FALSE;
                 GstEvent* flush_start = NULL;
@@ -302,10 +313,10 @@ namespace rdk_gstreamer_utils
 
     bool performAudioTrackCodecChannelSwitch_soc(struct rdkGstreamerUtilsPlaybackGrp *pgstUtilsPlaybackGroup, const void *pSampleAttr, AudioAttributes *pAudioAttr, uint32_t *pStatus, unsigned int *pui32Delay,
                                                  llong *pAudioChangeTargetPts, const llong *pcurrentDispPts, unsigned int *audio_change_stage, GstCaps **appsrcCaps,
-                                                 bool *audioaac, bool svpenabled, GstElement *aSrc, bool *ret)
+                                                 bool *audioaac, bool svpenabled, GstElement *aSrc, bool *ret, bool passthroughProperty)
     {
         bool retVal = audioCodecSwitch(pSampleAttr, pAudioAttr, pStatus, pui32Delay, pAudioChangeTargetPts, pcurrentDispPts, audio_change_stage,
-        appsrcCaps, audioaac, svpenabled, aSrc, pgstUtilsPlaybackGroup->gstPipeline);
+        appsrcCaps, audioaac, svpenabled, aSrc, pgstUtilsPlaybackGroup->gstPipeline, passthroughProperty);
         *ret = retVal;
         return true;
     }
@@ -344,6 +355,17 @@ namespace rdk_gstreamer_utils
                     }
                     g_free(audfilterParentName);
                 }
+            }
+            if (g_strrstr(elementName, "brcmvidfilter")) {
+                mCurVidFilter = element;
+#if (defined NEXUS_COMMON_PLATFORM_VERSION) && (NEXUS_COMMON_PLATFORM_VERSION >= NEXUS_PLATFORM_VERSION(22,0))
+                /* for Netflix A/V use OTT eStreaming sync mode */
+                if (mCurVidFilter) {
+                    gboolean enableSyncmodeStreaming = (mPassthroughEnabled) ? FALSE : TRUE;
+                    LOG_RGU( "setting syncmode-streaming %s\n", (mPassthroughEnabled) ? "FALSE" : "TRUE" );
+                    g_object_set(G_OBJECT(mCurVidFilter), "syncmode-streaming", enableSyncmodeStreaming, NULL);
+                }
+#endif
             }
             g_free(elementName);
         }
