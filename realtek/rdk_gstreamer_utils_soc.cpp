@@ -721,6 +721,9 @@ namespace rdk_gstreamer_utils
                      pgstUtilsPlaybackGroup->curAudioTypefind = element;
                     LOG_RGU("Registering onTypeFoundCallback()");
                     g_signal_connect (G_OBJECT (element), "have-type", G_CALLBACK (typeFoundCb), pgstUtilsPlaybackGroup);
+                } else if (g_strrstr(elementName, "omxh264")) {
+                    LOG_RGU("Set VE rollback mode");
+                    g_object_set(G_OBJECT(element), "rollback-mode", true, NULL);
                 }
                 g_free(elementName);
             }
