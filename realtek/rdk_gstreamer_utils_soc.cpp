@@ -653,7 +653,11 @@ namespace rdk_gstreamer_utils
     void setAppSrcParams_soc(GstElement *aSrc,MediaType mediatype)
     {
         if (mediatype == MEDIA_VIDEO)
+        {
             g_object_set(aSrc, "max-bytes", (guint64) 512 * 1024, NULL);
+            g_object_set(aSrc, "max-buffers", (guint64) 350, NULL);
+            g_object_set(aSrc, "max-time", (guint64) 8 * 1000000000, NULL); // 8s in GstClockTime (nanoseconds)
+        }
         else
             g_object_set(aSrc, "max-bytes", (guint64) 1 * 64 * 1024, NULL);
     }
