@@ -162,6 +162,13 @@ namespace rdk_gstreamer_utils
 
             *audioaac = true;
         }
+        else if (pAttrib->mCodecParam.compare(0, 4, std::string("lpcm")) == 0)
+        {
+            LOG_RGU("####### Using LPCM\n");
+            caps_string = g_strdup_printf("audio/x-lpcm, format=S16LE, channels=(int)%d, rate=(int)%d, secure-stream=audio, enable-svp=(string)%s",
+                pAttrib->mNumberOfChannels, pAttrib->mSamplesPerSecond, svpenabled ? "true" : "false");
+            *audioaac = false;
+        }
         else
         {
             LOG_RGU("####### Using EAC3 \n");
@@ -628,6 +635,12 @@ namespace rdk_gstreamer_utils
 
             if (pgstUtilsPlaybackGroup->curAudioDecoder) {
               int next_codec = (isAudioAAC)?0:1;
+              if(NULL != strstr(pCodecStr, "lpcm")) {
+                next_codec = 2;
+                if(pAudioAttr->mNumberOfChannels ==6) {
+                    next_codec = 3;
+                }
+              }
               g_object_set(pgstUtilsPlaybackGroup->curAudioDecoder, "otf-next-codec", next_codec, NULL);
             }
 
