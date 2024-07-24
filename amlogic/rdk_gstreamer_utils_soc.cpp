@@ -697,10 +697,11 @@ namespace rdk_gstreamer_utils
     {
         gchar* caps_string = gst_caps_to_string (appsrcCaps);
 
-        caps_string = g_strdup_printf("%s, pixel-aspect-ratio=(fraction)%d/%d", caps_string, pixelAspectRatioX, pixelAspectRatioY);
+        gchar* caps_string_dup = g_strdup_printf("%s, pixel-aspect-ratio=(fraction)%d/%d", caps_string, pixelAspectRatioX, pixelAspectRatioY);
         *ppCaps = gst_caps_from_string(caps_string);
 
         g_free(caps_string);
+        g_free(caps_string_dup);
     }
 
     void onHaveType_cb (GstElement* typefind,guint probability,const GstCaps* caps,gpointer data)
