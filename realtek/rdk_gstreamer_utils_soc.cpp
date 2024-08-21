@@ -150,7 +150,16 @@ namespace rdk_gstreamer_utils
         {
             LOG_RGU("####### Using AAC\n");
 
-            caps_string = g_strdup_printf("audio/mpeg, mpegversion=4, secure-stream=audio, enable-svp=(string)%s", svpenabled ? "true" : "false");
+            unsigned int audio_sap = PLATFORM_DISABLE_AUDIO_SAP;
+            if(audio_sap)
+            {
+                caps_string = g_strdup_printf("audio/mpeg, mpegversion=4, enable-svp=(string)%s", svpenabled ? "true" : "false");
+            }
+            else
+            {
+                caps_string = g_strdup_printf("audio/mpeg, mpegversion=4, secure-stream=audio, enable-svp=(string)%s", svpenabled ? "true" : "false");
+            }
+
             *audioaac = true;
         }
         else
