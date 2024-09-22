@@ -525,5 +525,29 @@ namespace rdk_gstreamer_utils
         return;
     }
 
+    void constructLLAudioPlayer_soc(int numChannel ,GstElement *gstPipeline ,GstElement *aSrc,GstElement *aSink,GstElement *aFilter,GstElement *aDecoder)
+    {
+        aSink = gst_element_factory_make("brcmaudiosink", NULL);
+        g_object_set(G_OBJECT(aSink), "low-latency", TRUE, NULL);
+        //g_object_set(G_OBJECT(aSink), "low-latency-max-queued-ms", 50, NULL);
+        g_object_set(G_OBJECT(aSink), "sync", FALSE, NULL);
+        if (numChannel == 6)
+        {
+            //TODO
+            aFilter = gst_element_factory_make("brcmaudfilter", NULL);
+            aDecoder = gst_element_factory_make("brcmaudiodecoder", NULL);
+            g_object_set(G_OBJECT(aDecoder), "sync-off", TRUE, NULL);       /* disable TSM, A/V sync */
+            g_object_set(G_OBJECT(aDecoder), "stream_sync_mode", 0, NULL);  /* disable 2nd frame stream sync check, decode single frame if available */
+            gst_bin_add_many(GST_BIN(gstPipeline), aSrc, aFilter, aDecoder, aSink, NULL);
+            gst_element_link_many(aSrc, aFilter, aDecoder, aSink, NULL);
+        }
+        else
+        {
+            gst_bin_add_many(GST_BIN(gstPipeline), aSrc, aSink, NULL);
+            gst_element_link_many(aSrc, aSink, NULL);
+        }
+
+    }
+
 } // namespace rdk_gstreamer_utils_soc.cpp
 

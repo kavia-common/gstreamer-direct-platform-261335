@@ -899,4 +899,30 @@ namespace rdk_gstreamer_utils
     {
         return;
     }
+
+
+    void constructLLAudioPlayer_soc(int numChannel ,GstElement *gstPipeline ,GstElement *aSrc,GstElement *aSink,GstElement *aFilter,GstElement *aDecoder)
+    {
+        g_object_set(G_OBJECT(aSrc), "format", GST_FORMAT_TIME, NULL);
+        aSink = gst_element_factory_make("rtkaudiosink", "LowLat-AudioSink");
+        g_object_set(G_OBJECT(aSink), "media-tunnel",  FALSE, NULL);
+        g_object_set(G_OBJECT(aSink), "audio-service",  TRUE, NULL);
+        g_object_set(G_OBJECT(aSink), "lowdelay-sync-mode",  TRUE, NULL);
+        g_object_set(G_OBJECT(aSink), "volume", 1.0 * 0.8, NULL);
+        g_object_set(G_OBJECT(aSink), "sync", FALSE, NULL);
+        GstElement *convert = gst_element_factory_make("audioconvert", NULL);
+        GstElement *resample = gst_element_factory_make("audioresample", NULL);
+        GstElement *volume = gst_element_factory_make("volume", NULL);
+        if (numChannel == 6)
+        {
+            //TODO - Yet to get the details of LLP 6ch playback from Realtek.
+        } 
+        else
+        {
+            gst_bin_add_many(GST_BIN(gstPipeline), aSrc, volume, convert, resample, aSink, NULL);
+            gst_element_link_many(aSrc, volume, convert, resample, aSink, NULL);
+        }
+
+    }
+
 } // namespace rdk_gstreamer_utils

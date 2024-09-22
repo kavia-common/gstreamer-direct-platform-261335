@@ -882,4 +882,10 @@ namespace rdk_gstreamer_utils
     }
 
 
+    void constructLLAudioPlayer_soc(int numChannel ,GstElement *gstPipeline ,GstElement *aSrc,GstElement *aSink,GstElement *aFilter,GstElement *aDecoder)
+    {
+        //nop
+        return;
+    }
+
 } //namespace rdk_gstreamer_utils_soc.cpp
