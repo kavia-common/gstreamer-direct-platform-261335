@@ -22,7 +22,7 @@
 namespace rdk_gstreamer_utils
 {
     #define GST_AV_SYNC_OFFSET    (65)
-    #define GST_PRELOAD_TIME       (30)
+    #define GST_PRELOAD_TIME       (16)
 
     enum rgu_audio_change_state {
         AUDCHG_INIT = 0,
